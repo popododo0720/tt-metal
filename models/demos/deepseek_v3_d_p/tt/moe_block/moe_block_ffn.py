@@ -238,10 +238,15 @@ class TtMoEBlockFfn:
         cache_path=None,
         state_dict=None,
         options: Optional[MoEBlockFfnOptions] = None,
+        *,
+        host_source_cache: Optional[Path] = None,
     ):
         self.mesh, self.layer_idx, self.hf_config = mesh_device, int(layer_idx), hf_config
         self.options = options or MoEBlockFfnOptions()
         self.cache = Path(cache_path) if cache_path is not None else None
+        # Synthetic state dicts must never alias the checkpoint cache. Only
+        # a caller that keys its sources by conversion and placement opts in.
+        self.host_source_cache = host_source_cache
         # (a TtPrefillBlock state dict holding the MoE's host weights - gate_weights, shared_expert_weights,
         # routed_expert_weights, K3: latent_weights - as the synthetic-weight tests give TtMoe: the block's weights are
         # made from them, expert e on chip e // (E / N), instead of from the checkpoint and the TtMoe cache)
@@ -455,7 +460,7 @@ class TtMoEBlockFfn:
         )
         return gidx, dst["w_gu"], dst["w_d"]
 
-    def _host_sources(self, experts, *, nongated=False, cache_path=None):
+    def _host_sources(self, experts, *, nongated=False):
         """The state dict's routed experts as flat_gather's plain sources (device_sources' layout): per local expert le
         and projection, chip n's expert n * epc + le transposed to [in, out], BFP4_B in DRAM - a batch of experts at a
         time, so the host holds one projection of every chip at once (not the layer packed)."""
@@ -487,7 +492,7 @@ class TtMoEBlockFfn:
                     if same
                     else ttnn.ShardTensorToMesh(self.mesh, dim=0),
                 )
-                if cache_path is None:
+                if self.host_source_cache is None:
                     srcs.append(ttnn.from_torch(prepare(None), **kwargs))
                     continue
                 # All forward widths reuse the owner-sharded sources and apply their own gather plan.
@@ -495,7 +500,7 @@ class TtMoEBlockFfn:
                     ttnn.as_tensor(
                         None,
                         preprocess=prepare,
-                        cache_file_name=cache_path / f"layer_{self.layer_idx}.local_{le}_{proj}",
+                        cache_file_name=self.host_source_cache / f"layer_{self.layer_idx}.local_{le}_{proj}",
                         cache_dump_mode=ttnn.DumpTensorMode.LOCAL,
                         **kwargs,
                     )
