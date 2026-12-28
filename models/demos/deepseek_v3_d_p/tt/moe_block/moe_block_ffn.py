@@ -300,10 +300,7 @@ class TtMoEBlockFfn:
                 max_tokens_per_expert=max(chunk, 256),
                 # (the flat plan's own choices: the gate/up read pieces from its weight block's bytes, the sub-blocks
                 # fitted into the combine's arena)
-                layout=moe_block_utils.FlatLayoutOptions(
-                    relu2_softcap=self.act == "relu2_softcap",
-                    split_down_k=split_down_k,
-                ),
+                layout=moe_block_utils.FlatLayoutOptions(split_down_k=split_down_k),
                 combine=_combine_config(opts),
             )
             logger.info(f"MoE block: {opts}, flat layout {block.expert_kw['layout']}")
