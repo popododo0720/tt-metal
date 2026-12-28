@@ -1,25 +1,14 @@
 # SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
 # SPDX-License-Identifier: Apache-2.0
-"""flat_gather: lay the flat routed experts' weights (ttnn.experimental.moe_block.flat_routed_expert's bank layout) out
-ON THE DEVICE from expert matrices already in DRAM as bfp tiles (TtMoe's routed-expert ttnn cache): no host dequantize /
-pack / requantize (~4 min a Kimi-K3 layer of 896 experts that way).
+"""Pack routed expert weights on device from BFP tiles in DRAM.
 
-  flat_face_map(H, I, E, lay)  host, once per layout: for every page (tile) of each laid-out tensor (w_gu, w_d - the
-      width-sharded DRAM tensors of flat_routed_expert_weights.bank_sharded, page = row-major tile index t * banks + b)
-      and each of its 4 faces (16 x 16), the source face it holds: ((s * NT + tile) * 4 + face), or -1 (padding: zeros).
-      Nongated plans use s = e * 2 + m (0 Wu, 1 Wd). Gated sources s = e * 3 + m (local expert e; m 0 Wg [H, I], 1 Wu [H, I], 2 Wd [I, H]), tile = the source's row-major
-      tile index, NT its tiles. Derived by running the C++ op's own weight prep (flat_routed_expert_weights.
-      flat_weight_regions + bank_host_tensor) on a 2 x 2 grid of face IDs per tile.
-  gather(mesh, srcs, face_map, dst, pages=None)  device: one data-movement program a chip (the same everywhere) - each
-      dest page: the source tiles its faces come from read into L1, the faces copied (a bfp face: its 16 shared exponent
-      bytes and its mantissa bytes), the page written. srcs: the NS source tensors in s order, DRAM interleaved, the
-      dst's dtype. pages: the dest page of each face_map row (default: row i is page i) - a subset of the pages.
-  gather_batches(face_map, NT, E, per)  host: the face map split by local expert, `per` experts a batch: per batch
-      (e0, e1, pages, sub map with sources renumbered from 3 e0) - so a layer's sources go to DRAM a batch at a time
-      (the whole layer's sources next to its laid-out dest needed one layer's routed weights twice in DRAM).
+The host maps each destination page to four source faces using the flat expert
+weight layout. A face ID is ((source * tiles_per_matrix + tile) * 4 + face).
+A negative ID zero-fills that face. Sources are ordered per expert as up and
+down for two-matrix plans, or gate, up and down for gated plans.
 
-TODO: this becomes part of the C++ flat op's weight prep (a "from bfp DRAM sources" path of the flat expert's weight
-preparation); it is a generic_op program here only to run the real models now.
+Each gather copies the exponent and mantissa bytes together. Batching by local
+expert bounds the extra DRAM needed alongside the packed weights.
 """
 
 from __future__ import annotations
