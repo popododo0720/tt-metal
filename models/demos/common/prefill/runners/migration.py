@@ -282,6 +282,11 @@ def _build_device_map(mesh_device, mesh_shape) -> list[tuple[int, int, int]]:
     return device_map
 
 
+def local_device_map(mesh_device) -> dict[tuple[int, int], int]:
+    """Map fabric nodes on this mesh to UMD chip IDs for reading a local migration table."""
+    return {(m, c): u for m, c, u in _build_device_map(mesh_device, tuple(mesh_device.shape))}
+
+
 def rank_scoped_device_map_path(path: str, rank: int, num_ranks: int) -> str:
     if num_ranks <= 1:
         return path
