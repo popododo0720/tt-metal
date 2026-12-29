@@ -430,8 +430,8 @@ case "${MODEL}" in
     PP_CACHE_DIR="$FLASH_CACHE/$MODEL/4x4_sp0"
     PP_REQUIRED_INPUTS=("$FLASH_CHECKPOINT/params.json" "$PP_CACHE_DIR/identity.json" "$FLASH_TRACE/metadata.json")
     PRODUCER_ENV="export PREFILL_HF_MODEL=$(printf %q "$FLASH_CHECKPOINT");"
-    RUNNER_ENV="$PRODUCER_ENV export PREFILL_TTNN_CACHE=$(printf %q "$FLASH_CACHE");"
     PRODUCER_ENV+=" export PREFILL_TRACE_DIR=$(printf %q "$FLASH_TRACE");"
+    RUNNER_ENV="$PRODUCER_ENV export PREFILL_TTNN_CACHE=$(printf %q "$FLASH_CACHE");"
     EXACT_GOLDEN=1
     if [ "${PERF_ONLY}" = 0 ]; then
       PP_REQUIRED_INPUTS+=("$FLASH_TRACE/manifest.json")
