@@ -53,7 +53,7 @@ Examples:
 - `--test-id <id>` — single parametrize ID, as pytest prints it (single-quotes/brackets safe)
 - `--op <op>` — with `--perf`, keep only SFPU sweep variants for that `MathOperation` name (repeatable; applied to count, compile and consumer)
 - `--maxfail <N>` — stop after N failures (default 10, or no limit with `--perf`; 0 means no limit)
-- `--rerun` — skip compile, simulate only (uses prior compile-producer artifacts)
+- `--rerun` — skip compile, simulate only. Uses the ELFs of the last compile, which deletes all earlier ones; exits 4 if a selected variant has none
 - `--compile-only` — compile-producer only, no simulate
 - `--no-split` — combined compile+run in one pytest invocation (issue-solver tests)
 - `--timeout <secs>` — pytest timeout ceiling (default 600)
@@ -133,6 +133,9 @@ Kernel threads past entry, not yet complete: Math (stuck @ 0x...)
 === END LLK TRIAGE ===
 --- end llk-triage ---
 ```
+
+The cores can already be in reset when triage connects (`in_reset=True`, no PC), as in
+hangs provoked on a Blackhole card. Then only the mailboxes tell which thread did not finish.
 
 Standalone use (e.g., to inspect a wedged device manually):
 
