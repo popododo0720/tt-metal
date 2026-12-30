@@ -42,6 +42,7 @@ from .._block import (
     OptionalNonEmptyStr,
     StrictBool,
     StrictInt,
+    check_finite_values,
     read_block,
 )
 from .._registry import Registry
@@ -56,7 +57,6 @@ from ..checkpoint import (
 from ..config import (
     RunSettings,
     TrainingConfigBlock,
-    _check_finite_extra,
     check_optimizer,
     lr_lambda,
     read_device,
@@ -110,7 +110,7 @@ class ModelSource(Block):
     @field_validator("options")
     @classmethod
     def _check_options_finite(cls, value: dict[str, Any]) -> dict[str, Any]:
-        _check_finite_extra(value, "options")
+        check_finite_values(value, "options")
         return value
 
 
@@ -125,7 +125,7 @@ class DataSource(Block):
     @field_validator("options")
     @classmethod
     def _check_options_finite(cls, value: dict[str, Any]) -> dict[str, Any]:
-        _check_finite_extra(value, "options")
+        check_finite_values(value, "options")
         return value
 
 
@@ -138,7 +138,7 @@ class LossSettings(Block):
     @field_validator("options")
     @classmethod
     def _check_options_finite(cls, value: dict[str, Any]) -> dict[str, Any]:
-        _check_finite_extra(value, "options")
+        check_finite_values(value, "options")
         return value
 
 
