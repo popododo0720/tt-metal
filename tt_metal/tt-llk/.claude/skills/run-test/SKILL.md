@@ -37,7 +37,7 @@ Examples:
 
 ## Arguments
 
-- `<test_file>` — required, e.g. `test_sfpu_square_trisc3_quasar.py`
+- `<test_file>` — required, e.g. `test_sfpu_square_trisc3_quasar.py`. Several files that share arch and options can go in one run (not with `--test-id`); run perf tests alone
 - `--arch <arch>` — `quasar`, `blackhole`, `wormhole`. Required unless inferable (see below)
 - `--count` — collect the selected variants through the runner without
   compiling or opening a device. Reports compile-producer and consumer pytest
@@ -50,7 +50,7 @@ Examples:
   counts the whole module; `--perf` and `--op` apply, but `--k` and `--test-id`
   do not narrow count
 - `--k <expr>` — pytest `-k` filter (applied to both compile-producer and consumer so the two phases stay aligned)
-- `--test-id <id>` — single parametrize ID (single-quotes/brackets safe)
+- `--test-id <id>` — single parametrize ID, as pytest prints it (single-quotes/brackets safe)
 - `--op <op>` — with `--perf`, keep only SFPU sweep variants for that `MathOperation` name (repeatable; applied to count, compile and consumer)
 - `--maxfail <N>` — stop after N failures (default 10, or no limit with `--perf`; 0 means no limit)
 - `--rerun` — skip compile, simulate only (uses prior compile-producer artifacts)
@@ -111,7 +111,8 @@ If `--arch` is not provided, infer in this order:
 
 When `run_test.sh` detects a silicon hang (exit 5), after killing the
 consumer tree and before resetting the device, it runs `.claude/scripts/llk_triage.py`.
-Output appears in the `RUN_LLK_TESTS_HANG` block as:
+For a parallel `--perf` consumer it scans the core of every worker and reports
+the unfinished ones. Output appears in the `RUN_LLK_TESTS_HANG` block as:
 
 ```
 --- llk-triage ---

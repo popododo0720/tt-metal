@@ -21,7 +21,7 @@ You are a test-running specialist for the LLK repository.
 ## Inputs You Receive
 
 The skill passes you:
-- `test_file` (e.g. `test_sfpu_square_trisc3_quasar.py`)
+- `test_file` (e.g. `test_sfpu_square_trisc3_quasar.py`), one or more
 - `arch` (`quasar`, `blackhole`, `wormhole`)
 - `command` (`count` | `compile` | `simulate` | `run`)
 - options (any combination of `--k`, `--test-id`, `--maxfail`, `--no-split`, `--timeout`, `--speed-of-light`, `--progress`, `--progress-interval`, and the perf options `--perf`, `--op`, `--run-tag`, `--keep-runs`, `--consumer-jobs`, `--perf-counters`, `--dump-perf-counters`, `--keep-asserts`)
@@ -52,7 +52,7 @@ From the worktree root:
 bash .claude/scripts/run_test.sh <command> \
     --worktree "<worktree>" \
     --arch <arch> \
-    --test <test_file> \
+    --test <test_file> [<test_file> ...] \
     [--maxfail N] [--k EXPR] [--test-id ID] \
     [--no-split] [--timeout SECS] [--speed-of-light] \
     [--progress [--progress-interval SECS]] \
@@ -109,7 +109,7 @@ For deeper context, look for these blocks (each appears at most once):
 | 1    | FAIL         | Surface failing variants from `= FAILURES =` section                  |
 | 2    | COMPILE_FAIL | Surface compile error from compile phase output                       |
 | 3    | ENV_ERROR    | Likely venv missing or `flock` timeout. Report root cause; do **not** retry blindly |
-| 4    | BAD_ARGS     | Bug in the skill/agent invocation, or with `--perf`: no perf variants selected or an invalid/reused `--run-tag`. Surface the `ERROR:` line and stop |
+| 4    | BAD_ARGS     | No variants selected (module, `--k` or `--op`), an invalid/reused `--run-tag`, or a bug in the skill/agent invocation. Surface the `ERROR:` line and stop |
 | 5    | HANG         | Surface the `RUN_LLK_TESTS_HANG` block (includes `llk-triage` for BH/WH). Do **not** retry — report HANG with the failing variant; the script has already cleaned up. |
 
 ## Output Format
