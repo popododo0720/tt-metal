@@ -66,8 +66,8 @@ private:
     }
 
     /**
-     * One face of the float comparison, hand-scheduled: Dest rows of the output face from the input face
-     * @p input_rows rows away.
+     * The float comparison over @p vectors consecutive Dest vectors, hand-scheduled: the output tile's vectors
+     * from the input tile's, @p input_rows rows away.
      *
      * Raw TTI because sfpi cannot express this sequence: lz() hardwires SFPLZ to CC_NONE, so it cannot set the
      * predicate; SFPCOMPC is only emitted as part of v_else; and the integer view of a DEFAULT-mode load needs an
@@ -94,12 +94,12 @@ private:
      *    of the answer's sign now holds +-inf - v, which is non-zero; store 0 on what is left.
      *
      * @tparam mode: Comparison against zero
-     * @tparam vectors: Dest vectors in the face
-     * @tparam in_place: Whether the input face is the output face; @p input_rows is then 0
-     * @param input_rows: Dest rows from the output face to the input face
+     * @tparam vectors: Dest vectors to process
+     * @tparam in_place: Whether the input tile is the output tile; @p input_rows is then 0
+     * @param input_rows: Dest rows from the output tile to the input tile
      */
     template <CompareZeroMode mode, std::size_t vectors, bool in_place>
-    [[gnu::always_inline]] static void compare_float_face([[maybe_unused]] const std::uint32_t input_rows) {
+    [[gnu::always_inline]] static void compare_float_rows([[maybe_unused]] const std::uint32_t input_rows) {
         using ckernel::InstrModLoadStore;
         using ckernel::p_sfpu;
         constexpr std::uint32_t V = p_sfpu::LREG0;
@@ -174,22 +174,31 @@ private:
         }
     }
 
-    /// Float formats: the hand-scheduled face kernel, once per face of @p shape.
+    /// The hand-scheduled kernel over @p shape: one run when the walk covers every vector of the tile, else per face.
+    template <CompareZeroMode mode, ckernel::TensorShape shape, bool in_place>
+    [[gnu::always_inline]] static void walk_float(const std::uint32_t output, const std::uint32_t input_rows) {
+        if constexpr (vector_count(shape) == DEST_TILE_SIZE_VECTORS) {
+            // A tile's faces are contiguous in Dest and the store advances Dest, so one run covers all of them, as
+            // the legacy 32-iteration call over the tile did: no per-face step, and the constant loads once.
+            CalculationScope scope(output);
+            compare_float_rows<mode, DEST_TILE_SIZE_VECTORS, in_place>(input_rows);
+        } else {
+            constexpr std::size_t vectors = vector_count(shape) / face_count(shape);
+            walk_faces<shape>(output, [input_rows]() __attribute__((always_inline)) {
+                compare_float_rows<mode, vectors, in_place>(input_rows);
+            });
+        }
+    }
+
+    /// Float formats: the hand-scheduled kernel.
     template <CompareZeroMode mode, ckernel::TensorShape shape>
     [[gnu::always_inline]] static void compare_float(const std::uint32_t output, const std::uint32_t input) {
-        constexpr std::size_t vectors = vector_count(shape) / face_count(shape);
-
         // The in-place call keeps its Dest address an immediate; only an out-of-place one builds its load at runtime.
         if (output == input) {
-            walk_faces<shape>(output, []() __attribute__((always_inline)) {
-                compare_float_face<mode, vectors, true>(0 /*input_rows*/);
-            });
+            walk_float<mode, shape, true>(output, 0 /*input_rows*/);
         } else {
-            const std::uint32_t input_rows =
-                (input - output) * DEST_TILE_SIZE_VECTORS % DEST_SIZE_VECTORS * DEST_VECTOR_STRIDE;
-            walk_faces<shape>(output, [input_rows]() __attribute__((always_inline)) {
-                compare_float_face<mode, vectors, false>(input_rows);
-            });
+            walk_float<mode, shape, false>(
+                output, (input - output) * DEST_TILE_SIZE_VECTORS % DEST_SIZE_VECTORS * DEST_VECTOR_STRIDE);
         }
     }
 
